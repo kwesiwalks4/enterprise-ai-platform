@@ -1,0 +1,208 @@
+services:
+  backend:
+    build: ./backend
+    container_name: enterprise_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/enterprise_ai
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+      - ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      # Phase 6 — Qdrant vector database connection.
+      - QDRANT_URL=http://qdrant:6333
+      # Phase 5 — optional OpenAI embeddings (leave unset to use local models).
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # Phase 7–9 — LLM for RAG. Default: Groq free tier (needs GROQ_API_KEY).
+      # For a fully local setup: LLM_PROVIDER=ollama and
+      # `docker compose --profile local-llm up` (then pull a model, see README).
+      - LLM_PROVIDER=${LLM_PROVIDER:-groq}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2:3b}
+      # Phase 12 — optional LangSmith tracing (free Developer plan)
+      - LANGSMITH_TRACING=${LANGSMITH_TRACING:-false}
+      - LANGSMITH_API_KEY=${LANGSMITH_API_KEY:-}
+      - LANGSMITH_PROJECT=${LANGSMITH_PROJECT:-enterprise-ai-platform}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    volumes:
+      # Persist uploaded documents (Phase 3) across container restarts.
+      - uploads_data:/app/uploads
+      # Keep downloaded embedding models between restarts.
+      - hf_cache:/home/app/.cache/huggingface
+    restart: unless-stopped
+    networks:
+      - enterprise_network
+
+  # Phase 10 — LangGraph agents (knowledge, report, research). Calls the
+  # backend's search API with the caller's token.
+  agent-service:
+    build: ./agent-service
+    container_name: enterprise_agents
+    ports:
+      - "8001:8001"
+    environment:
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+      - BACKEND_URL=http://backend:8000
+      - LLM_PROVIDER=${LLM_PROVIDER:-groq}
+      - LLM_MODEL=${LLM_MODEL:-}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2:3b}
+      - WEB_SEARCH=${WEB_SEARCH:-wikipedia}
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - LANGSMITH_TRACING=${LANGSMITH_TRACING:-false}
+      - LANGSMITH_API_KEY=${LANGSMITH_API_KEY:-}
+      - LANGSMITH_PROJECT=${LANGSMITH_PROJECT:-enterprise-ai-platform}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - enterprise_network
+
+  # Phase 8 — the same RAG built with LlamaIndex, for comparison.
+  # Starts only with: docker compose --profile llamaindex up
+  rag-service:
+    build: ./rag-service
+    container_name: enterprise_rag_llamaindex
+    profiles: ["llamaindex"]
+    ports:
+      - "8002:8002"
+    environment:
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in .env}
+      - QDRANT_URL=http://qdrant:6333
+      - LLM_PROVIDER=${LLM_PROVIDER:-groq}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2:3b}
+    volumes:
+      - hf_cache:/home/app/.cache/huggingface
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - enterprise_network
+
+  frontend:
+    build: ./frontend
+    container_name: enterprise_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+      agent-service:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - enterprise_network
+
+  postgres:
+    image: postgres:16
+    container_name: enterprise_postgres
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      - POSTGRES_DB=enterprise_ai
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - enterprise_network
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    container_name: enterprise_qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    healthcheck:
+      # Qdrant exposes a readiness probe at :6333/readiness.
+      test:
+        [
+          "CMD-SHELL",
+          "bash -c '</dev/tcp/127.0.0.1/6333' && (curl -sf http://127.0.0.1:6333/readiness || wget -q -O - http://127.0.0.1:6333/readiness || true)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - enterprise_network
+
+  # Optional local LLM. Starts only with: docker compose --profile local-llm up
+  ollama:
+    image: ollama/ollama:latest
+    container_name: enterprise_ollama
+    profiles: ["local-llm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - enterprise_network
+
+  # Phase 12 — monitoring. Starts only with: docker compose --profile monitoring up
+  # Prometheus http://localhost:9090, Grafana http://localhost:3001
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: enterprise_prometheus
+    profiles: ["monitoring"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - enterprise_network
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: enterprise_grafana
+    profiles: ["monitoring"]
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-change-me}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+    volumes:
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - enterprise_network
+
+volumes:
+  grafana_data:
+  prometheus_data:
+  hf_cache:
+  ollama_models:
+  postgres_data:
+  uploads_data:
+  qdrant_storage:
+
+networks:
+  enterprise_network:
+    driver: bridge

@@ -1,0 +1,19 @@
+# Scrapes the three Python services on the compose network every 15s.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: backend
+    static_configs:
+      - targets: ["backend:8000"]
+  - job_name: agent-service
+    static_configs:
+      - targets: ["agent-service:8001"]
+  - job_name: rag-service
+    # Only up when started with --profile llamaindex; otherwise shows as down.
+    static_configs:
+      - targets: ["rag-service:8002"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

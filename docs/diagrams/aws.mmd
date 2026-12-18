@@ -1,0 +1,31 @@
+flowchart TB
+    gh["GitHub Actions<br/>test → build → push → deploy"] -- "OIDC role, no stored keys" --> ecr[("ECR<br/>3 image repos")]
+    gh -- "update-service" --> ecs
+
+    internet([Internet]) --> alb["Application Load Balancer<br/>HTTP / optional HTTPS"]
+
+    subgraph vpc["VPC 10.20.0.0/16 (2 AZs, no NAT gateway)"]
+        subgraph pub["Public subnets"]
+            alb
+            subgraph ecs["ECS Fargate cluster + Service Connect"]
+                fe["frontend<br/>nginx + React"]
+                be["backend :8000<br/>FastAPI"]
+                ag["agent-service :8001<br/>LangGraph"]
+            end
+        end
+        subgraph priv["Private subnets"]
+            rds[("RDS PostgreSQL 16<br/>db.t4g.micro")]
+        end
+    end
+
+    alb --> fe
+    fe -- "backend:8000" --> be
+    fe -- "agent-service:8001" --> ag
+    ag -- "backend:8000" --> be
+    be --> rds
+    be --> s3[("S3<br/>original uploads")]
+    be --> qdc[("Qdrant Cloud<br/>free 1 GB cluster")]
+    be & ag --> groq{{"Groq API"}}
+    ssm["SSM Parameter Store<br/>DB URL, JWT key, API keys"] -. injected at start .-> ecs
+    ecs -. logs .-> cw["CloudWatch<br/>logs, alarms, budget"]
+    ecr -. images .-> ecs

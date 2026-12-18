@@ -1,0 +1,7 @@
+# Evaluation runner (separate from the backend so the API image stays small).
+ragas==0.4.4
+openai==3.72.0
+httpx==0.29.0
+diskcache
+# DeepEval: hallucination, bias and consistency checks (deepeval_checks.py)
+deepeval==4.3.7

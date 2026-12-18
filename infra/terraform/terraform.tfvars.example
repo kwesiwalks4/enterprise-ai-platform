@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+aws_region     = "us-east-1"
+github_repo    = "your-github-user/enterprise-ai-platform"
+alert_email    = "you@example.com"
+groq_api_key   = "gsk_..."
+qdrant_url     = "https://YOUR-CLUSTER.us-east-1-0.aws.cloud.qdrant.io:6333"
+qdrant_api_key = "..."
+# monthly_budget_usd = 80     # alert threshold; counts usage before credits
+# paused             = false  # true = everything off except storage (about $3/month)
+# use_fargate_spot   = true   # false = regular Fargate (about $21/month more)
+# certificate_arn    = "arn:aws:acm:us-east-1:123456789012:certificate/..."

@@ -1,0 +1,24 @@
+flowchart TB
+    user([User in browser]) --> fe
+
+    fe["<b>frontend</b><br/>React + nginx<br/>Chat · Documents · Agents · Admin"]
+
+    fe -- "/api" --> be
+    fe -- "/api/v1/agents" --> ag
+
+    be["<b>backend</b> · FastAPI<br/>JWT + RBAC · ingestion (extract → chunk → embed)<br/>RAG chain (LangChain): owner-filtered retrieval, cited, streamed<br/>audit log · usage and cost ledger · LLM factory"]
+
+    ag["<b>agent-service</b> · LangGraph<br/>knowledge: search → grade → rewrite → answer<br/>report: plan → gather → analyze → summarize → PDF<br/>research: documents ∥ web → synthesize"]
+
+    li["<b>rag-service</b> · LlamaIndex<br/>same RAG, for comparison"]
+
+    ag -- "search + usage, with the caller's JWT" --> be
+
+    be --> pg[("PostgreSQL<br/>users · documents · chunks<br/>chats · audit · usage")]
+    be --> qd[("Qdrant<br/>vectors + owner_id")]
+    li --> qd
+    be & ag & li --> llm{{"LLM providers<br/>Groq free tier · Ollama local<br/>OpenRouter · OpenAI · Anthropic"}}
+    ag --> ws{{"Wikipedia / Tavily"}}
+
+    prom["Prometheus → Grafana"] -. "scrapes /metrics" .-> be & ag & li
+    ev["Evaluation: Ragas + DeepEval<br/>30-question golden set"] -. "HTTP" .-> be

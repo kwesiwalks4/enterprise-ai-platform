@@ -1,0 +1,20 @@
+Kestrel Labs Information Security Policy
+Version 5.0, effective 1 February 2026. Owner: Security team.
+
+1. Passwords and sign-in
+Passwords must be at least 14 characters long. Multi-factor authentication is mandatory for email, the HR portal, the Finance portal and all production systems. Employees must use the company password manager, Vaultkeeper, to store work passwords.
+
+2. Devices
+Company laptops must have full-disk encryption enabled and lock automatically after 5 minutes of inactivity. Operating system updates must be installed within 14 days of release. Personal devices may access email only through the managed mobile app.
+
+3. Data classification
+Data is classified as Public, Internal, Confidential or Restricted. Customer data is Restricted. Restricted data must never be copied to personal devices or uploaded to public AI tools.
+
+4. Reporting incidents
+Suspected security incidents, including lost devices and phishing emails, must be reported to security@kestrel.example within 1 hour of discovery. Phishing emails should also be reported with the Report Phish button.
+
+5. Training
+All employees complete security awareness training during their first week and then once every year. Engineers also complete secure coding training once a year.
+
+6. Access reviews
+Managers review their team's system access every quarter. Access is removed within 24 hours of an employee leaving the company.

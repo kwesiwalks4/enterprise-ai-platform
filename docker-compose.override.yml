@@ -1,0 +1,16 @@
+# Development overrides, applied automatically by `docker compose up`.
+# For a production-like run without them:
+#   docker compose -f docker-compose.yml up --build
+services:
+  backend:
+    # Mount the source and hot-reload on change.
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes:
+      - ./backend:/app
+      - uploads_data:/app/uploads
+      - hf_cache:/home/app/.cache/huggingface
+
+  agent-service:
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+    volumes:
+      - ./agent-service/app:/app/app

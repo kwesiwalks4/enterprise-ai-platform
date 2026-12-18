@@ -1,0 +1,43 @@
+# Virtual Environments
+venv/
+env/
+.venv/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment Variables
+.env
+.env.*
+# Keep example env files (documentation of required variables)
+!.env.example
+!backend/.env.example
+
+# OS / Editor
+.DS_Store
+*.swp
+
+# Uploaded documents (Phase 3) — keep the directory, ignore its contents
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Test and lint artifacts
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+
+# Evaluation runs
+evaluation/.ragas_cache/
+evaluation/reports/
+evaluation/.venv/
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/terraform.tfvars
+infra/terraform/.terraform.lock.hcl

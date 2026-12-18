@@ -1,0 +1,15 @@
+# Tests run without the Hugging Face model (and without torch): see tests/conftest.py.
+fastapi==0.168.2
+pydantic-settings==2.16.4
+pyjwt==2.15.1
+python-multipart==0.0.36
+prometheus-client==0.27.0
+qdrant-client==1.20.1
+llama-index-core==0.14.26
+llama-index-vector-stores-qdrant==0.11.0
+llama-index-llms-openai-like==0.9.0
+pypdf==7.4.1
+httpx==0.29.0
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.8
